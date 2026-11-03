@@ -6,6 +6,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
+    "index": "node scripts/indexnow.mjs",
     "astro": "astro"
   },
   "dependencies": {

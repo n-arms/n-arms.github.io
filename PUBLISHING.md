@@ -23,6 +23,22 @@ from the built `index.html` pages. No index/chunk pair, nothing to keep in sync.
 Submit `https://n-arms.github.io/sitemap.xml` in Search Console / Bing Webmaster
 Tools.
 
+## IndexNow (Bing, Yandex, Seznam, Naver)
+
+`public/231e748d66b67c1ebb92e1c75c82a481.txt` is the IndexNow key: the filename
+and its single-line contents must match the `key` in `scripts/indexnow.mjs`.
+Don't delete or edit one without the other.
+
+After every deploy:
+
+```sh
+npm run index
+```
+
+It reads `dist/sitemap.xml`, checks the key file is live, then POSTs all URLs to
+`api.indexnow.org`. `200`/`202` means accepted. This is how pages get re-crawled
+while GSC's sitemap pipeline is misbehaving.
+
 ## Code blocks
 
 - ARM/Thumb assembly: ` ```armasm ` fences. Shiki ships no ARM grammar, so this
