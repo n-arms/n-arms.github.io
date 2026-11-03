@@ -29,16 +29,21 @@ is just the creative title.
 
 ### 2. Sitemap
 
-- Installed `@astrojs/sitemap` (added to `package.json` / lockfile).
-- Enabled in `astro.config.mjs`: `integrations: [alpinejs(), sitemap()]`.
-- Generates `dist/sitemap-index.xml` → `dist/sitemap-0.xml`.
-- Contains: `/`, `/blog/`, `/blog/sum-bytes-quickly/`. `404.html` is excluded.
+- ~~`@astrojs/sitemap`~~ removed (2026-11-03). It always emits an index +
+  `sitemap-0.xml` chunk pair; a 3-page site doesn't need that layer, and a
+  broken/unreadable child makes GSC mark the whole submission as an error.
+- `integrations/sitemap.mjs` writes a single flat `dist/sitemap.xml` from the
+  built `index.html` files, so routes can't drift from what deployed.
+- Contains: `/`, `/blog/`, `/blog/sum-bytes-quickly/`. `404.html` and the GSC
+  verification stub are excluded.
 - Uses `site: 'https://n-arms.github.io'` from the config.
 
 ### 3. `robots.txt`
 
 - `public/robots.txt` → `dist/robots.txt`.
-- Allows all crawlers and points to `https://n-arms.github.io/sitemap-index.xml`.
+- Allows all crawlers and points to `https://n-arms.github.io/sitemap.xml`.
+- The old `sitemap-index.xml` / `sitemap-0.xml` are no longer generated; delete
+  them from `gh-pages` on the next deploy (see PUBLISHING.md).
 
 ### 4. Canonical URLs
 
@@ -70,13 +75,13 @@ is just the creative title.
 ```sh
 npm run build
 cat dist/robots.txt
-cat dist/sitemap-0.xml
+cat dist/sitemap.xml
 grep -o '<link rel="canonical"[^>]*>' dist/index.html
 grep -o '<script type="application/ld+json">.*</script>' dist/index.html
 grep -o '<a href="[^"]*"[^>]*rel="me"[^>]*>' dist/index.html
 ```
 
-All passed. Sitemap log: `sitemap-index.xml created at dist`.
+All passed. Sitemap log: `[flat-sitemap] sitemap.xml created with 3 URLs`.
 
 ## ⏳ Deploy status
 
@@ -84,7 +89,8 @@ The changes are built into `dist/` but **not deployed**. `gh-pages` still serves
 the previous version, so live canonical/sitemap/robots are not live yet.
 
 Deploy with the workflow in `PUBLISHING.md`. The `cp -r dist/. /tmp/ghpages/`
-step copies the new `robots.txt`, `sitemap-*.xml`, and canonical/JSON-LD HTML.
+step copies the new `robots.txt`, `sitemap.xml`, and canonical/JSON-LD HTML, and
+the `git rm` line retires the old `sitemap-index.xml` / `sitemap-0.xml`.
 Do not delete `Resume.pdf` or `google1967e332c6949426.html` from `gh-pages`.
 
 ## ✅ Search Console verification
@@ -97,8 +103,9 @@ Live check: `curl -s https://n-arms.github.io/google1967e332c6949426.html`.
 lapses. A Domain property is not possible here (no DNS control over
 `github.io`), so re-verify with a new file if the property is ever lost.
 
-Remaining owner steps: Sitemaps → submit `sitemap-index.xml`; URL Inspection →
-Request Indexing for `/`, `/blog/`, `/blog/sum-bytes-quickly/`.
+Remaining owner steps: deploy, then Sitemaps → submit `sitemap.xml` (a URL GSC
+has never fetched); URL Inspection → Request Indexing for `/`, `/blog/`,
+`/blog/sum-bytes-quickly/`.
 
 ## 🔴 P0 — outstanding
 
@@ -166,7 +173,7 @@ Plain `Nick Armstrong` is crowded by namesakes; qualified queries are the goal.
 
 ```sh
 curl -s https://n-arms.github.io/robots.txt
-curl -s https://n-arms.github.io/sitemap-index.xml
+curl -s https://n-arms.github.io/sitemap.xml
 curl -s https://n-arms.github.io/ | grep -E 'canonical|ld\+json|rel="me"'
 curl -s https://n-arms.github.io/blog/sum-bytes-quickly/ | grep canonical
 ```
@@ -174,6 +181,7 @@ curl -s https://n-arms.github.io/blog/sum-bytes-quickly/ | grep canonical
 Then:
 
 1. GSC → URL Inspection → request indexing for `/`, `/blog/`, and the post.
-2. Sitemaps → submit `https://n-arms.github.io/sitemap-index.xml`.
-3. Bing Webmaster Tools → same sitemap.
+2. Sitemaps → submit `https://n-arms.github.io/sitemap.xml`.
+3. Bing Webmaster Tools → same sitemap. If Bing reads it and Google doesn't, the
+   problem is the GSC record, not the file.
 4. Search `site:n-arms.github.io` and `Nick Armstrong Waterloo`.

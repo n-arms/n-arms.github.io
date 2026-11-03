@@ -1,0 +1,91 @@
+// Emits a single flat `sitemap.xml` (no `sitemap-index.xml` + `sitemap-0.xml`
+// pair). Two reasons we don't use `@astrojs/sitemap` here:
+//
+//   1. That integration always writes an index + chunked children, even for a
+//      3-URL site. Every extra layer is another thing Search Console has to
+//      fetch and parse, and an index whose child can't be read reports the
+//      whole submission as broken.
+//   2. `sitemap.xml` is the filename every crawler probes by default, and it
+//      gives GSC a URL it has never fetched before -- useful when a sitemap
+//      record is stuck in a bad state.
+//
+// Entry list comes from the built HTML on disk, so it can't drift from what
+// actually deployed (dynamic routes like `/blog/[slug]/` are included for free).
+
+import { readdir, writeFile, rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const HTML = '.html';
+
+/**
+ * Recursively collect page paths from the build output, as site-absolute URLs.
+ * Only `index.html` files count: that keeps asset-ish HTML (the Search Console
+ * verification stub, 404) out of the sitemap, while dynamic routes like
+ * `/blog/[slug]/` are still picked up because they build to `<slug>/index.html`.
+ */
+async function collectPages(dir, base = '/') {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const found = [];
+
+  for (const entry of entries) {
+    const abs = path.join(dir, entry.name);
+    const url = path.posix.join(base, entry.name);
+
+    if (entry.isDirectory()) {
+      found.push(...(await collectPages(abs, `${url}/`)));
+    } else if (entry.name === `index${HTML}`) {
+      found.push(url);
+    }
+  }
+
+  return found;
+}
+
+const escapeXml = (str) =>
+  str.replace(
+    /[<>&'"]/g,
+    (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]
+  );
+
+/** `/index.html` -> `/`, `/blog/index.html` -> `/blog/` */
+function toPublicPath(filePath) {
+  return filePath === '/index.html' ? '/' : filePath.slice(0, -'index.html'.length);
+}
+
+export default function flatSitemap({ site }) {
+  return {
+    name: 'flat-sitemap',
+    hooks: {
+      'astro:build:done': async ({ dir, logger }) => {
+        const dist = fileURLToPath(dir);
+
+        const pages = (await collectPages(dist))
+          .map(toPublicPath)
+          // 404 is served for every unknown URL; it must not be advertised.
+          .filter((page) => page !== '/404/')
+          .sort();
+
+        const body = pages
+          .map((page) => `\n  <url><loc>${escapeXml(new URL(page, site).href)}</loc></url>`)
+          .join('');
+
+        const xml =
+          '<?xml version="1.0" encoding="UTF-8"?>\n' +
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+          body +
+          '\n</urlset>\n';
+
+        await writeFile(path.join(dist, 'sitemap.xml'), xml, 'utf-8');
+
+        // Remove the index/chunk pair left behind by @astrojs/sitemap so a stale
+        // copy can't linger on the deploy branch.
+        for (const stale of ['sitemap-index.xml', 'sitemap-0.xml']) {
+          await rm(path.join(dist, stale), { force: true });
+        }
+
+        logger.info(`sitemap.xml created with ${pages.length} URLs`);
+      },
+    },
+  };
+}

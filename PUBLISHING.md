@@ -16,6 +16,13 @@
 2. Archive sorts newest-first automatically; homepage shows the latest 3.
 3. Preview with `npm run dev`, verify with `npm run build`.
 
+## Sitemap
+
+`npm run build` writes one flat `dist/sitemap.xml` (see `integrations/sitemap.mjs`)
+from the built `index.html` pages. No index/chunk pair, nothing to keep in sync.
+Submit `https://n-arms.github.io/sitemap.xml` in Search Console / Bing Webmaster
+Tools.
+
 ## Code blocks
 
 - ARM/Thumb assembly: ` ```armasm ` fences. Shiki ships no ARM grammar, so this
@@ -53,11 +60,14 @@ git add <files> && git commit -m "..." && git push origin main
 npm run build
 git worktree add /tmp/ghpages gh-pages
 rm -rf /tmp/ghpages/_astro && cp -r dist/. /tmp/ghpages/
-cd /tmp/ghpages && git add -A && git commit -m "Deploy: ..." && git push origin gh-pages
+cd /tmp/ghpages && git rm -q --cached sitemap-index.xml sitemap-0.xml 2>/dev/null; rm -f sitemap-index.xml sitemap-0.xml
+git add -A && git commit -m "Deploy: ..." && git push origin gh-pages
 cd - && git worktree remove --force /tmp/ghpages
 ```
 
 Only built files are overwritten, so legacy files on `gh-pages` (`Resume.pdf`, …) survive.
+`cp` never deletes, which is why the retired `sitemap-index.xml` / `sitemap-0.xml`
+are removed explicitly — a stale sitemap pointing at dead URLs is worse than none.
 
 Do not delete `google1967e332c6949426.html` from `gh-pages`: it is the Google
 Search Console verification file. It also lives in `public/`, so it ships on

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import alpinejs from '@astrojs/alpinejs';
-import sitemap from '@astrojs/sitemap';
+import flatSitemap from './integrations/sitemap.mjs';
 
 // https://astro.build/config
 // n-arms.github.io is a user/org pages site, served from the repo root,
@@ -41,7 +41,8 @@ const asmdiffLines = {
 
 export default defineConfig({
   site: 'https://n-arms.github.io',
-  integrations: [alpinejs(), sitemap()],
+  // One flat `sitemap.xml`, generated from the build output. See integrations/sitemap.mjs.
+  integrations: [alpinejs(), flatSitemap({ site: 'https://n-arms.github.io' })],
   markdown: {
     shikiConfig: {
       // Custom grammars are additive: bundled languages (e.g. `c`) still
