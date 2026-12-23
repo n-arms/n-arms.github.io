@@ -23,6 +23,19 @@ from the built `index.html` pages. No index/chunk pair, nothing to keep in sync.
 Submit `https://n-arms.github.io/sitemap.xml` in Search Console / Bing Webmaster
 Tools.
 
+**Deploy before you submit — and verify the live file first.** On 2026-11-03 the
+flat `sitemap.xml` was submitted to Search Console the same hour it was pushed
+to `gh-pages`; Google's first fetch landed during GitHub Pages propagation,
+got the custom 404 page, and the record stuck at "Sitemap could not be read /
+Last read 11/3/26 / 0 discovered" for the next seven weeks — even though the
+live file was a valid 200 `application/xml` within minutes and never changed.
+So: deploy, wait until `curl -sI https://n-arms.github.io/sitemap.xml` shows
+200 + `content-type: application/xml` *and* the body shows the new URLs/`lastmod`,
+only then remove any stale submission in GSC (⋮ → Remove sitemap) and resubmit
+`sitemap.xml`. Follow with URL Inspection → Request Indexing on the homepage
+instead of resubmitting repeatedly; a homepage crawl re-reads `robots.txt`
+(and its `Sitemap:` line) and is what unsticks the queue.
+
 ## IndexNow (Bing, Yandex, Seznam, Naver)
 
 `public/231e748d66b67c1ebb92e1c75c82a481.txt` is the IndexNow key: the filename

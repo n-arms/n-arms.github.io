@@ -12,7 +12,7 @@
 // Entry list comes from the built HTML on disk, so it can't drift from what
 // actually deployed (dynamic routes like `/blog/[slug]/` are included for free).
 
-import { readdir, writeFile, rm } from 'node:fs/promises';
+import { readdir, stat, writeFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -23,6 +23,12 @@ const HTML = '.html';
  * Only `index.html` files count: that keeps asset-ish HTML (the Search Console
  * verification stub, 404) out of the sitemap, while dynamic routes like
  * `/blog/[slug]/` are still picked up because they build to `<slug>/index.html`.
+ *
+ * Each entry carries the built file's mtime as its `lastmod`, so a redeploy
+ * produces a genuinely changed sitemap (new etag/last-modified), not a
+ * byte-identical file Google already failed to read once. Note Google mostly
+ * ignores `lastmod` for crawl scheduling; the point is the changed file plus
+ * a valid, honest date per URL.
  */
 async function collectPages(dir, base = '/') {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -35,7 +41,7 @@ async function collectPages(dir, base = '/') {
     if (entry.isDirectory()) {
       found.push(...(await collectPages(abs, `${url}/`)));
     } else if (entry.name === `index${HTML}`) {
-      found.push(url);
+      found.push({ url, lastmod: (await stat(abs)).mtime });
     }
   }
 
@@ -61,13 +67,17 @@ export default function flatSitemap({ site }) {
         const dist = fileURLToPath(dir);
 
         const pages = (await collectPages(dist))
-          .map(toPublicPath)
+          .map(({ url, lastmod }) => ({ path: toPublicPath(url), lastmod }))
           // 404 is served for every unknown URL; it must not be advertised.
-          .filter((page) => page !== '/404/')
-          .sort();
+          .filter((page) => page.path !== '/404/')
+          .sort((a, b) => a.path.localeCompare(b.path));
 
         const body = pages
-          .map((page) => `\n  <url><loc>${escapeXml(new URL(page, site).href)}</loc></url>`)
+          .map(
+            (page) =>
+              `\n  <url><loc>${escapeXml(new URL(page.path, site).href)}</loc>` +
+              `<lastmod>${page.lastmod.toISOString().slice(0, 10)}</lastmod></url>`
+          )
           .join('');
 
         const xml =
