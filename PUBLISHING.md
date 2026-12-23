@@ -33,8 +33,12 @@ So: deploy, wait until `curl -sI https://n-arms.github.io/sitemap.xml` shows
 200 + `content-type: application/xml` *and* the body shows the new URLs/`lastmod`,
 only then remove any stale submission in GSC (⋮ → Remove sitemap) and resubmit
 `sitemap.xml`. Follow with URL Inspection → Request Indexing on the homepage
-instead of resubmitting repeatedly; a homepage crawl re-reads `robots.txt`
-(and its `Sitemap:` line) and is what unsticks the queue.
+(then the post). Note the mechanisms are separate: resubmission is what resets
+the stuck sitemap record, while Request Indexing gets the page itself crawled
+promptly — and since the homepage links to `/blog/` and the post, that crawl
+discovers the whole site through internal links even if sitemap processing
+lags. (Any crawl also re-reads `robots.txt` and its `Sitemap:` line, but that
+alone doesn't guarantee the sitemap row updates.)
 
 ## IndexNow (Bing, Yandex, Seznam, Naver)
 
