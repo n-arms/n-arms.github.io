@@ -1,6 +1,30 @@
 # SEO status
 
-Last updated: 2026-10-21. Build verified with `npm run build`.
+Last updated: 2026-12-23. Build verified with `npm run build`.
+
+## 2026-12-23 — GSC sitemap stuck ("could not be read")
+
+The `/sitemap.xml` record in Search Console sat at `Last read 11/3/26`,
+`0 discovered pages`, "Sitemap could not be read" for seven weeks, while the
+live file was (and is) a valid 200 `application/xml` with all three canonical
+URLs returning 200. Timeline reconstruction:
+
+- 2026-10-26/27: submitted `/sitemap-index.xml` and `/sitemap-0.xml`; by
+  2026-10-29 both still showed "Couldn't fetch" (`gsc.png`) — Google simply
+  had not got to them yet.
+- 2026-11-03 11:28 EST: flat `sitemap.xml` committed; 11:29 pushed to
+  `gh-pages`; live `Last-Modified` only became 16:34 UTC. The GSC submission's
+  first (and only) fetch was read on 11/3 — i.e. it raced GitHub Pages
+  propagation and got the custom 404. Google never retried.
+
+Nothing was ever wrong with the XML. Fixes applied 2026-12-23: `lastmod` added
+per URL (`integrations/sitemap.mjs`), redeployed to `gh-pages` (`f5494a9`,
+verified live in ~45s), IndexNow re-submitted (HTTP 200). Remaining step is
+owner-only, in GSC: **remove** the stale `/sitemap.xml` entry (⋮ → Remove
+sitemap; also remove `/sitemap-index.xml` / `/sitemap-0.xml` if still listed —
+they 404 now), resubmit `sitemap.xml`, then URL Inspection → Request Indexing
+for `/`. Do not resubmit repeatedly; after a successful read, leave it alone
+for a week or two. See the deploy-before-submit warning in `PUBLISHING.md`.
 
 **Legend:** ✅ done in code · ⏳ built but not deployed · 🔴 P0 · 🟠 P1 · 🟡 P2 · 🌐 off-site / owner action
 
@@ -83,10 +107,10 @@ grep -o '<a href="[^"]*"[^>]*rel="me"[^>]*>' dist/index.html
 
 All passed. Sitemap log: `[flat-sitemap] sitemap.xml created with 3 URLs`.
 
-## ⏳ Deploy status
+## Deploy status
 
-The changes are built into `dist/` but **not deployed**. `gh-pages` still serves
-the previous version, so live canonical/sitemap/robots are not live yet.
+Deployed 2026-11-03 to `gh-pages` (canonical, JSON-LD, robots, flat sitemap);
+`lastmod` sitemap redeployed 2026-12-23. See the GSC note at the top.
 
 Deploy with the workflow in `PUBLISHING.md`. The `cp -r dist/. /tmp/ghpages/`
 step copies the new `robots.txt`, `sitemap.xml`, and canonical/JSON-LD HTML, and
@@ -149,7 +173,7 @@ has never fetched); URL Inspection → Request Indexing for `/`, `/blog/`,
 - `apple-touch-icon` / web manifest.
 - Remove the unused Alpine integration. It ships ~55 KB of JS
   (`dist/_astro/page.*.js`) and there is no `x-data` in `src/`.
-- Add `lastmod` to the sitemap and an explicit 404 exclusion.
+- ~~Add `lastmod` to the sitemap~~ done 2026-12-23 (per-file mtime, date only). Explicit 404 exclusion already in `integrations/sitemap.mjs`.
 - Add a visible About paragraph with full name, Waterloo, and specialization
   (the current bullets are thin indexable text).
 - Consider `ProfilePage` / `WebSite` structured data in addition to `Person`.
