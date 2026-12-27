@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://n-arms.github.io/sitemap.xml
+Sitemap: https://n-arms.github.io/sitemaps/sitemap.xml

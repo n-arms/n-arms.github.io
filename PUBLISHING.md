@@ -18,10 +18,13 @@
 
 ## Sitemap
 
-`npm run build` writes one flat `dist/sitemap.xml` (see `integrations/sitemap.mjs`)
-from the built `index.html` pages. No index/chunk pair, nothing to keep in sync.
-Submit `https://n-arms.github.io/sitemap.xml` in Search Console / Bing Webmaster
-Tools.
+`npm run build` writes one flat sitemap (see `integrations/sitemap.mjs`) from the
+built `index.html` pages, at two paths: `dist/sitemap.xml` and
+`dist/sitemaps/sitemap.xml` (identical content). The canonical one is
+`/sitemaps/sitemap.xml`; `/sitemap.xml` is kept for backwards compatibility.
+`robots.txt` points at `/sitemaps/sitemap.xml`. Submit
+`https://n-arms.github.io/sitemaps/sitemap.xml` in Search Console / Bing
+Webmaster Tools.
 
 **Deploy before you submit — and verify the live file first.** On 2026-11-03 the
 flat `sitemap.xml` was submitted to Search Console the same hour it was pushed
@@ -29,10 +32,10 @@ to `gh-pages`; Google's first fetch landed during GitHub Pages propagation,
 got the custom 404 page, and the record stuck at "Sitemap could not be read /
 Last read 11/3/26 / 0 discovered" for the next seven weeks — even though the
 live file was a valid 200 `application/xml` within minutes and never changed.
-So: deploy, wait until `curl -sI https://n-arms.github.io/sitemap.xml` shows
+So: deploy, wait until `curl -sI https://n-arms.github.io/sitemaps/sitemap.xml` shows
 200 + `content-type: application/xml` *and* the body shows the new URLs/`lastmod`,
 only then remove any stale submission in GSC (⋮ → Remove sitemap) and resubmit
-`sitemap.xml`. Follow with URL Inspection → Request Indexing on the homepage
+`sitemaps/sitemap.xml`. Follow with URL Inspection → Request Indexing on the homepage
 (then the post). Note the mechanisms are separate: resubmission is what resets
 the stuck sitemap record, while Request Indexing gets the page itself crawled
 promptly — and since the homepage links to `/blog/` and the post, that crawl

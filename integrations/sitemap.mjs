@@ -12,7 +12,7 @@
 // Entry list comes from the built HTML on disk, so it can't drift from what
 // actually deployed (dynamic routes like `/blog/[slug]/` are included for free).
 
-import { readdir, stat, writeFile, rm } from 'node:fs/promises';
+import { mkdir, readdir, stat, writeFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -86,7 +86,16 @@ export default function flatSitemap({ site }) {
           body +
           '\n</urlset>\n';
 
-        await writeFile(path.join(dist, 'sitemap.xml'), xml, 'utf-8');
+        // The canonical sitemap lives at /sitemaps/sitemap.xml. Search Console's
+        // per-URL sitemap record for /sitemap.xml got stuck on failed fetches
+        // (2026-11-03 and 2026-12-23), so the fresh path gives Google a clean
+        // record. Keep /sitemap.xml as an identical copy for backwards compat.
+        const sitemapFiles = ['sitemap.xml', 'sitemaps/sitemap.xml'];
+        for (const file of sitemapFiles) {
+          const out = path.join(dist, file);
+          await mkdir(path.dirname(out), { recursive: true });
+          await writeFile(out, xml, 'utf-8');
+        }
 
         // Remove the index/chunk pair left behind by @astrojs/sitemap so a stale
         // copy can't linger on the deploy branch.
@@ -94,7 +103,9 @@ export default function flatSitemap({ site }) {
           await rm(path.join(dist, stale), { force: true });
         }
 
-        logger.info(`sitemap.xml created with ${pages.length} URLs`);
+        logger.info(
+          `sitemap created with ${pages.length} URLs at ${sitemapFiles.join(' and ')}`
+        );
       },
     },
   };

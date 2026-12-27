@@ -1,6 +1,20 @@
 # SEO status
 
-Last updated: 2026-12-23. Build verified with `npm run build`.
+Last updated: 2026-12-27. Build verified with `npm run build`.
+
+## 2026-12-27 — fresh sitemap path
+
+Pages `/blog/` and `/blog/sum-bytes-quickly/` got indexed after Request Indexing,
+proving crawl works, but the `/sitemap.xml` record still showed "Couldn't fetch /
+Last read 12/23/26". The file was re-audited (official XSD valid, 200
+`application/xml` from Googlebot UA, datacenter fetch via r.jina.ai, multi-region
+check-host) with no server-side fault. Conclusion: Google's per-URL sitemap
+record is poisoned by the failed fetches (Nov 3, Dec 23).
+
+Fix: sitemap now also written to `/sitemaps/sitemap.xml` (new clean URL),
+`robots.txt` points there, `/sitemap.xml` kept as identical copy. Owner action in
+GSC: remove the old `/sitemap.xml` entry, submit `sitemaps/sitemap.xml`, then
+leave it alone. Do not resubmit repeatedly.
 
 ## 2026-12-23 — GSC sitemap stuck ("could not be read")
 
@@ -135,7 +149,7 @@ has never fetched); URL Inspection → Request Indexing for `/`, `/blog/`,
 
 | Item | Owner | Notes |
 |---|---|---|
-| Verify site in Bing Webmaster Tools | you | Can import from GSC. Submit the same sitemap. |
+| Verify site in Bing Webmaster Tools | you | Can import from GSC. Submit the same sitemap (`/sitemaps/sitemap.xml`). |
 | Confirm indexing | you | After deploy/submission, search `site:n-arms.github.io`; check GSC Coverage. |
 | Custom domain + `CNAME` | you | Biggest long-term lever. Update `site` in `astro.config.mjs`, add `CNAME` to `gh-pages`, and re-check canonical/sitemap/JSON-LD URLs. |
 | Inbound links | you | LinkedIn website field, GitHub profile/README, WARG page, cross-posts. Use anchor text `Nick Armstrong`, not `website`. |
@@ -197,7 +211,7 @@ Plain `Nick Armstrong` is crowded by namesakes; qualified queries are the goal.
 
 ```sh
 curl -s https://n-arms.github.io/robots.txt
-curl -s https://n-arms.github.io/sitemap.xml
+curl -s https://n-arms.github.io/sitemaps/sitemap.xml
 curl -s https://n-arms.github.io/ | grep -E 'canonical|ld\+json|rel="me"'
 curl -s https://n-arms.github.io/blog/sum-bytes-quickly/ | grep canonical
 ```
@@ -205,7 +219,7 @@ curl -s https://n-arms.github.io/blog/sum-bytes-quickly/ | grep canonical
 Then:
 
 1. GSC → URL Inspection → request indexing for `/`, `/blog/`, and the post.
-2. Sitemaps → submit `https://n-arms.github.io/sitemap.xml`.
+2. Sitemaps → submit `https://n-arms.github.io/sitemaps/sitemap.xml`.
 3. Bing Webmaster Tools → same sitemap. If Bing reads it and Google doesn't, the
    problem is the GSC record, not the file.
 4. Search `site:n-arms.github.io` and `Nick Armstrong Waterloo`.
