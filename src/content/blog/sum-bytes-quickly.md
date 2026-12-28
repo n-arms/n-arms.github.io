@@ -6,7 +6,7 @@ pubDate: 2026-10-19
 tags: ["embedded", "simd", "performance", "tinyml"]
 ---
 
-I've recently been working a lot with writing SIMD kernels to accelerate heavy tasks on microcontrollers. There's a huge class of microcontrollers that don't have a DSP instruction in sight though: some of my favorite chips like the STM32G0/U0 series and the RP2040 all have Cortex-M0+ CPUs. This left me wondering: with only 56 instructions and in-order execution, what is the absolute fastest way to sum 8-bit integers?
+I've recently spent time writing SIMD kernels to accelerate heavy tasks on microcontrollers. There's a huge class of microcontrollers that don't have a DSP instruction in sight though: some of my favorite chips like the STM32G0/U0 series and the RP2040 all have Cortex-M0+ CPUs. This left me wondering: with only 56 instructions and in-order execution, what is the absolute fastest way to sum 8-bit integers?
 ## Solution 0: The Sane Way
 ```c
 uint32_t sum(const uint8_t *arr, uint32_t size) {
@@ -164,9 +164,9 @@ loop:
 	bne.n loop
 ```
 
-This knocks off an instruction by getting rid of an unnecessary `movs`, but there's a more clever win to be had. Extracting the upper and lower byte is really easy: you can either do a shift (`x >> 24` gives you the MSB), or a mask (`x & 0xFF` gives you the LSB). The issue is that extracting the middle bytes is harder, because you need to do both a shift and a mask.
+This knocks off an instruction by getting rid of an unnecessary `movs`, but there's a more clever win to be had. Extracting the upper and lower bytes is really easy: you can either do a shift (`x >> 24` gives you the MSB), or use a mask (`x & 0xFF` gives you the LSB). The issue is that extracting the middle bytes is harder, because you need to do both a shift and a mask.
 
-Conveniently, Cortex-M0+ has an instruction that can help! `rev16` swaps the bytes inside each halfword in a register: `0xAABB_CCDD` turns into `0xBBAA_DDCC`. When I first read the 56 instructions I had to work with, I was very skeptical of this specific byte swapping operation being in the top 56 most important instructions Arm could pick. I'm eating my words though! `rev16` takes the middle bytes and makes them LSB and MSB, which makes them trivial to pick off:
+Conveniently, Cortex-M0+ has an instruction that can help! `rev16` swaps the bytes inside each halfword in a register: `0xAABB_CCDD` turns into `0xBBAA_DDCC`. When I first read the 56 instructions I had to work with, I was very skeptical of this specific byte swapping operation being in the top 56 most important instructions Arm could pick. I'm eating my words though! `rev16` takes the middle bytes and makes them the LSB and MSB, which makes them trivial to pick off:
 ```asmdiff
 loop: // r0 holds total, r3 holds arr, r1 holds end
 	ldmia r3!, {r2} // load from *arr, then increment arr
@@ -186,7 +186,7 @@ loop: // r0 holds total, r3 holds arr, r1 holds end
 +   adds r0, r0, r5
 ...
 ```
-These optimizations get us down to 11 cycles / 4 bytes, or 2.75 cycles/byte, 2.5 times faster than our original function. On a normal CPU we might use SIMD to get an even bigger speedup, but the Cortex-M0+ doesn't have SIMD, so is that 2.75 cycle / byte implementation as fast as we can go?
+These optimizations get us down to 11 cycles / 4 bytes, or 2.75 cycles/byte, 2.5 times faster than our original function. On a normal CPU we might use SIMD to get an even bigger speedup, but the Cortex-M0+ doesn't have SIMD, so is that 2.75 cycles / byte implementation as fast as we can go?
 ## Solution 4: "We Have SIMD At Home"
 We don't have proper SIMD instructions, but let's dream for a second. Think about a simple SIMD add: pack multiple numbers into a register, and add them lane by lane in a single cycle:
 
@@ -202,7 +202,7 @@ So wait we do have SIMD add?
 
 It turns out this breaks in one case. If any one of our "lanes" overflows, it doesn't wrap correctly and instead corrupts adjacent lanes: on a real SIMD add, `0xFF + 0x01` would give `0x00` without carrying into the next lane after it.
 
-So as long as we can guarantee there is never an overflow, we can use `adds` to do SIMD for us. To help with avoid overflows, we'll do 2 16-bit lanes instead of 4 8-bit lanes. Instead of keeping a single 32 bit `total`, we can keep two 16 bit totals packed into a single accumulator:
+So as long as we can guarantee there is never an overflow, we can use `adds` to do SIMD for us. To help avoid overflows, we'll use 2 16-bit lanes instead of 4 8-bit lanes. Instead of keeping a single 32 bit `total`, we can keep two 16 bit totals packed into a single accumulator:
 ```c
 uint32_t sum(const uint8_t *arr, uint32_t size) {
 	const uint8_t *block_end = arr + size - size % 4;
